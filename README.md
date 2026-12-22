@@ -2,16 +2,18 @@
 
 Keep a Gitea copy of GitHub issues, labels, comments and milestones without
 running another service. GitHub Actions runs the sync. Gitea's native pull
-mirror continues to handle Git commits and branches.
+mirror continues to handle Git commits and branches. On Gitea 28+, you can
+also mirror GitHub Projects into a native Gitea board.
 
-**v0.2.0 preview** · GitHub → Gitea only. Use a dedicated destination with
+[**v0.2.0**](https://github.com/KiriAky107/gitea-metadata-sync/releases/tag/v0.2.0) · GitHub → Gitea only. Use a dedicated destination with
 Issues enabled. A run reads all source and destination pages and writes only
 differences. It never deletes issues, comments, labels or milestones.
 
 ## Run it
 
-Create a workflow in the **source** repository. The example pins the
-preview implementation by commit. Review it before supplying secrets.
+Create a workflow in the **source** repository. The example pins
+the [Marketplace release](https://github.com/marketplace/actions/gitea-metadata-sync)
+by commit. You can also use `KiriAky107/gitea-metadata-sync@v0.2.0`.
 
 ```yaml
 name: Mirror metadata
@@ -29,7 +31,7 @@ jobs:
   mirror:
     runs-on: ubuntu-latest
     steps:
-      - uses: KiriAky107/gitea-metadata-sync@96f1b6104ae9ad26392b12e37d154464abd4cb5c
+      - uses: KiriAky107/gitea-metadata-sync@6bb98addf3f0f736b5bdb8a04bcfa49abe094d31 # v0.2.0
         with:
           gitea-url: https://git.example.org
           gitea-repository: team/example
@@ -38,6 +40,8 @@ jobs:
           project-owner: example
           project-number: '1'
           project-token: ${{ secrets.PROJECT_READ_TOKEN }}
+          # Uncomment to also sync a native board on Gitea 28+
+          # project-mode: native
 ```
 
 * Start with **Run workflow** on a disposable destination. Remove the three
@@ -127,7 +131,7 @@ a GitHub item leaves the existing Gitea card in place. No cards or columns
 are deleted. To pause board changes, switch back to snapshot mode.
 
 Roadmaps and blockers remain in the snapshot files. Custom layouts, filters,
-within-column card ordering and bidirectional updates are outside this preview.
+within-column card ordering and bidirectional updates are outside the scope of v0.2.0.
 
 ## Development
 
