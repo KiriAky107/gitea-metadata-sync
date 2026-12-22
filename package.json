@@ -1,0 +1,11 @@
+{
+  "name": "gitea-metadata-sync",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0",
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "sync": "bun src/main.ts"
+  }
+}

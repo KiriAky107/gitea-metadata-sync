@@ -1,0 +1,10 @@
+gitea-metadata-sync
+Licensed under the GNU Affero General Public License version 3. See LICENSE.
+
+src/upstream.ts contains code from Gitea Mirror, copyright its contributors.
+https://github.com/RayLabsHQ/gitea-mirror/blob/a22ec6a8205432e07528294f7c9ddd9a0092403d/src/lib/gitea.ts
+Version 3.92.2, AGPL-3.0. See lines 3360–3384, 3553–3597, 3611–3617
+and 7120–7169. On 2026-12-22 we extracted the issue edit, label and
+milestone functions and exposed the UTC day helper. src/sync.ts adapts
+the reconciliation logic for one-shot runs, source ID markers, independent
+pagination and Git-backed state. This is an independent project.
