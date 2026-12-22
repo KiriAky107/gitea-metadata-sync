@@ -46,6 +46,9 @@ test('only the source repository is exported and empty Status columns are retain
         blockedBy: { nodes: [{ number: 3, repository }] } } }
     ] : [{ content: { repository: { nameWithOwner: 'other/private' } } }, { content: null }] } })
   assert.throws(() => collectProject('example/demo',false,page))
+  assert.throws(() => collectProject('example/demo',true, () => ({
+    ...page(null), items: {nodes: [{type: 'REDACTED'}]}
+  })), /redacted/)
   const project = collectProject('example/demo',true,page)
   assert.equal(project.items.length, 1)
   const files = snapshots(project,[{number:2,title:'A|B'}],[],{2:1,3:5},'https://example.org/demo')
@@ -72,4 +75,17 @@ test('state uses an orphan branch, skips identical trees and refuses unrelated b
   assert.equal(await (await write())(files), true)
   assert.equal(await (await write())(files), false)
   await assert.rejects(() => openState(gh,'mirror-data',1,3))
+})
+
+test('publishing requires exact destination opt-in and known visibility', async () => {
+  const { checkVisibility } = await import('../src/visibility.ts')
+  const url = 'https://example.org/a/project'
+  const priv = {private:true}
+  const pub = {private:false}
+  assert.throws(() => checkVisibility(priv, pub, url))
+  assert.throws(() => checkVisibility(priv, pub, url, url + '-other'))
+  assert.throws(() => checkVisibility(priv, {} as typeof pub, url, url))
+  checkVisibility(priv, pub, url, url)
+  checkVisibility(priv, priv, url)
+  checkVisibility(pub, pub, url)
 })

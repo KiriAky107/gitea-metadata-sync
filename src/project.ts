@@ -1,6 +1,13 @@
 import { execFileSync } from 'node:child_process'
 import type { Row } from './http.ts'
 
+const lookup = `query($owner: String!, $number: Int!) {
+  repositoryOwner(login: $owner) {
+    ... on User { projectV2(number: $number) { id } }
+    ... on Organization { projectV2(number: $number) { id } }
+  }
+}`
+
 export const query = `query($id: ID!, $after: String) {
   node(id: $id) { ... on ProjectV2 {
     id title url public
@@ -8,7 +15,7 @@ export const query = `query($id: ID!, $after: String) {
     items(first: 50, after: $after) {
       pageInfo { hasNextPage endCursor }
       nodes {
-        id isArchived
+        id type isArchived
         fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
         content { ... on Issue {
           number repository { nameWithOwner }
@@ -29,13 +36,15 @@ export function readProject(owner: string, number: string, token: string, repo: 
       env: { PATH, HOME, SSL_CERT_FILE, GH_TOKEN: token, GH_HOST: 'github.com', GH_PROMPT_DISABLED: '1' }
     }).trim()
   }
-  const id = gh(['project','view',number,'--owner',owner,'--format','json','--jq','.id'])
-  return collectProject(repo, privateRepo, after => {
-    const data = gh(['api','graphql','--input','-'], JSON.stringify({ query, variables: { id, after } }))
+  function graphql(query: string, variables: Row) {
+    const data = gh(['api','graphql','--input','-'], JSON.stringify({ query, variables }))
     const result = JSON.parse(data)
     if (result.errors?.length) throw Error('Project query failed')
-    return result.data.node
-  })
+    return result.data
+  }
+  const id = graphql(lookup, { owner, number: Number(number) }).repositoryOwner?.projectV2?.id
+  if (!id) throw Error('Project not found. Check owner, number and token access.')
+  return collectProject(repo, privateRepo, after => graphql(query, { id, after }).node)
 }
 
 export function collectProject(repo: string, privateRepo: boolean, page: (after: string | null) => Row) {
@@ -48,11 +57,14 @@ export function collectProject(repo: string, privateRepo: boolean, page: (after:
     if (!p?.field?.options || (!privateRepo && p.public !== true))
       throw Error('Missing Status field or private project on a public repository')
     for (const item of p.items.nodes) {
+      if (item?.type === 'REDACTED' && !item.isArchived)
+        throw Error('GitHub redacted active project items. Check private issue access before replacing snapshots.')
       if (!item || item.isArchived || !sameRepo(item.content)) continue
       items.push({ number: item.content.number, status: item.fieldValueByName?.name ?? 'Unassigned',
         blockedBy: item.content.blockedBy.nodes.filter(sameRepo).map((x: Row) => x.number) })
     }
     if (!p.items.pageInfo.hasNextPage) return { id: p.id, title: p.title, url: p.url,
+      statusIds: p.field.options.map((o: Row) => o.id) as string[],
       columns: p.field.options.map((o: Row) => o.name) as string[], items }
     after = p.items.pageInfo.endCursor
     if (!after || visited.has(after)) throw Error('Incomplete project pagination')
@@ -82,8 +94,9 @@ export function snapshots(project: ReturnType<typeof collectProject>, issues: Ro
       return `## ${md(g ?? 'No milestone')} (${selected.length})\n\n` + (selected.length ? table(selected) : '—')
     })].join('\n\n') + '\n'
   }
+  const {statusIds, ...header} = project
   return {
-    'projects/project.json': JSON.stringify({ ...project, items: rows }, null, 2) + '\n',
+    'projects/project.json': JSON.stringify({ ...header, items: rows }, null, 2) + '\n',
     'projects/BOARD.md': grouped('Board', [...new Set([...project.columns, ...rows.map(r => r.status)])], 'status'),
     'projects/ROADMAP.md': grouped('Roadmap', [...new Set([...milestones.sort((a,b) => a.number-b.number)
       .map(m => m.title), ...rows.map(r => r.milestone)])], 'milestone'),

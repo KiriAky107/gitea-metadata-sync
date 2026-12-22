@@ -23,12 +23,12 @@ test('exercise the gh subprocess boundary and render a status-only move', () => 
 const assert = require('node:assert/strict')
 const args = process.argv.slice(2)
 assert.equal(process.env.GH_TOKEN, 'placeholder')
-if (args[0] === 'project') {
-  assert.deepEqual(args.slice(1), ['view','1','--owner','example','--format','json','--jq','.id'])
-  console.log('PVT_1')
+assert.deepEqual(args, ['api','graphql','--input','-'])
+const body = JSON.parse(require('node:fs').readFileSync(0, 'utf8'))
+if (body.query.includes('repositoryOwner(')) {
+  assert.deepEqual(body.variables, { owner:'example', number:1 })
+  console.log(JSON.stringify({data:{repositoryOwner:{projectV2:{id:'PVT_1'}}}}))
 } else {
-  assert.deepEqual(args, ['api','graphql','--input','-'])
-  const body = JSON.parse(require('node:fs').readFileSync(0, 'utf8'))
   assert.deepEqual(body.variables, {id: 'PVT_1', after: null})
   console.log(JSON.stringify(${JSON.stringify({data})}))
 }

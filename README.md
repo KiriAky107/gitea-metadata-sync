@@ -4,7 +4,7 @@ Keep a Gitea copy of GitHub issues, labels, comments and milestones without
 running another service. GitHub Actions runs the sync. Gitea's native pull
 mirror continues to handle Git commits and branches.
 
-**v0.1.0 preview** · GitHub → Gitea only. Use a dedicated destination with
+**v0.2.0 preview** · GitHub → Gitea only. Use a dedicated destination with
 Issues enabled. A run reads all source and destination pages and writes only
 differences. It never deletes issues, comments, labels or milestones.
 
@@ -18,7 +18,7 @@ name: Mirror metadata
 on:
   workflow_dispatch:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '17 */3 * * *'
 permissions:
   issues: read
   contents: write
@@ -29,7 +29,7 @@ jobs:
   mirror:
     runs-on: ubuntu-latest
     steps:
-      - uses: KiriAky107/gitea-metadata-sync@d8db3a1ecb455c64730fc0228692e281c2fbd558
+      - uses: KiriAky107/gitea-metadata-sync@96f1b6104ae9ad26392b12e37d154464abd4cb5c
         with:
           gitea-url: https://git.example.org
           gitea-repository: team/example
@@ -43,8 +43,8 @@ jobs:
 * Start with **Run workflow** on a disposable destination. Remove the three
   project inputs if you only need issue sync. No checkout step is required.
 * Use an HTTPS Gitea URL reachable from the runner. Use a dedicated user with
-  issue write access and repository read access. The target of a private
-  source must be private. The Action does not create repositories or change
+  issue write access and repository read access. A private source requires a
+  private destination by default. The Action does not create repositories or change
   pull schedules, Git remotes or mirror credentials.
 * `github-token` defaults to the calling workflow's token. Use `issues: read`
   and `contents: write` for state commits. For stateless sync set
@@ -54,6 +54,15 @@ jobs:
 * Use one writer per destination. Keep the scheduled run even if you add
   issue events. Moving a project card can change a snapshot independently.
   Use trusted workflows and protect the state branch from untrusted writes.
+
+### Intentionally public mirrors
+
+Only if the metadata is meant for publication, set `publish-to` to the
+exact URL formed by the base URL and destination owner/repository. This
+publishes issue text, author names, comments, labels and milestones. A Git
+pull mirror may also publish all branches, including the snapshot history.
+Never enable this for confidential data. Changing the destination invalidates
+the opt-in.
 
 ## Identity and retries
 
@@ -89,23 +98,44 @@ previous snapshots, including issues removed from the project later.
 
 Snapshots require `gh` on PATH and a separate token with read access to
 the project and the calling repository's issues. The project owner defaults
-to the source owner. The Action queries the Status single-select field,
+to the source owner. For private
+user-owned projects, a classic token with only `read:project` may see
+redacted rows. The classic `repo` scope is broad. Use it only if approved
+for the calling repository. The Action aborts on active redacted items
+to avoid replacing a valid snapshot with empty data. It resolves the
+owner via `gh api graphql` and queries the Status single-select field,
 filters out drafts, PRs, archived items and other repositories, and lists
 up to 100 direct blockers per issue from the same repository. Only use
 projects whose title, URL and Status names may be shared with the repository
 audience. Private projects are rejected on public sources.
 
-These are read-only summaries. Native Gitea board columns, view filters,
-custom layouts, issue dependency writes, history deletion and two-way conflict
-resolution are outside this preview. Disabling snapshots stops refreshes
-and leaves the last files in place.
+### Native Gitea project board
+
+The default `project-mode: snapshot` works without the Projects API.
+On Gitea 28+ with repository Projects enabled, add `project-mode: native`
+beside `project-number` to also mirror GitHub Status columns and cards.
+The destination user needs permission to manage repository projects.
+No manual board setup is necessary. A same-title board without the sync
+marker causes an error. Keep the marker in the managed board description.
+
+The Action tracks option IDs and destination column IDs in `state/board.json`.
+It creates missing columns, follows renames and order, sets the first column
+as default and places the matching Gitea issues using their database IDs.
+A rerun restores the source status of any synced card moved locally.
+Local columns are retained after the managed columns. Removing or archiving
+a GitHub item leaves the existing Gitea card in place. No cards or columns
+are deleted. To pause board changes, switch back to snapshot mode.
+
+Roadmaps and blockers remain in the snapshot files. Custom layouts, filters,
+within-column card ordering and bidirectional updates are outside this preview.
 
 ## Development
 
 Use Node 24 for `npm test` (no install required). The composite Action runs
-TypeScript directly with Bun. CI starts a disposable Gitea 1.27.2 instance,
+TypeScript directly with Bun. CI starts disposable Gitea 1.27.2 and 28.5.0 instances,
 checks the Action with the calling repository, and replays a fixture through
-create, repeat, edit, close and reopen. The GraphQL schema check uses a
+create, repeat, edit, close and reopen. On 28.5.0 it also tests board creation,
+column rename and reorder, issue moves and zero-write replays. The GraphQL schema check uses a
 repository node ID and does not require a private project token. A local
 CLI fixture tests snapshot rendering and status changes. These tests do not
 read a live private project or publish a state branch.

@@ -13,9 +13,15 @@ inputs:
   gitea-token:
     description: Token with write access to the destination issues
     required: true
+  publish-to:
+    description: Explicit consent to publish private metadata to this exact public destination repository URL
+    required: false
   sync-comments:
     description: Mirror issue comments
     default: 'true'
+  project-mode:
+    description: Use snapshot for files only or native for a Gitea 28+ board plus snapshots
+    default: snapshot
   project-owner:
     description: Project owner (defaults to the calling repository owner)
   project-number:
@@ -35,8 +41,10 @@ runs:
       env:
         GMS_GITHUB_TOKEN: ${{ inputs.github-token }}
         GMS_GITEA_TOKEN: ${{ inputs.gitea-token }}
+        GMS_PUBLISH_TO: ${{ inputs.publish-to }}
         GMS_URL: ${{ inputs.gitea-url }}
         GMS_TARGET: ${{ inputs.gitea-repository }}
+        GMS_PROJECT_MODE: ${{ inputs.project-mode }}
         GMS_OWNER: ${{ inputs.project-owner }}
         GMS_PROJECT: ${{ inputs.project-number }}
         GMS_PROJECT_TOKEN: ${{ inputs.project-token }}
