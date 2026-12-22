@@ -13,6 +13,9 @@ inputs:
   gitea-token:
     description: Token with write access to the destination issues
     required: true
+  publish-to:
+    description: Explicit consent to publish private metadata to this exact public destination repository URL
+    required: false
   sync-comments:
     description: Mirror issue comments
     default: 'true'
@@ -35,6 +38,7 @@ runs:
       env:
         GMS_GITHUB_TOKEN: ${{ inputs.github-token }}
         GMS_GITEA_TOKEN: ${{ inputs.gitea-token }}
+        GMS_PUBLISH_TO: ${{ inputs.publish-to }}
         GMS_URL: ${{ inputs.gitea-url }}
         GMS_TARGET: ${{ inputs.gitea-repository }}
         GMS_OWNER: ${{ inputs.project-owner }}

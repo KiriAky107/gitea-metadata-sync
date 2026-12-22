@@ -1,3 +1,4 @@
+import { checkVisibility } from './visibility.ts'
 import { client } from './http.ts'
 import { readProject, snapshots } from './project.ts'
 import { openState } from './state.ts'
@@ -18,7 +19,7 @@ async function run() {
   const gh = client('https://api.github.com/repos/' + repo, 'Bearer ' + required('GMS_GITHUB_TOKEN'), 'github')
   const tea = client(url + '/api/v1/repos/' + target, 'token ' + required('GMS_GITEA_TOKEN'), 'gitea')
   const [source, dest] = await Promise.all([gh.get(''), tea.get('')])
-  if (source.private !== false && dest.private !== true) throw Error('Refusing private to public mirroring')
+  checkVisibility(source, dest, url + '/' + target, env.GMS_PUBLISH_TO)
   if (!source.id || !dest.id || dest.has_issues === false) throw Error('Check repository IDs and Gitea Issues')
   const branch = env.GMS_BRANCH ?? 'mirror-data'
   if (!branch && env.GMS_PROJECT) throw Error('Project snapshots require a state branch')
