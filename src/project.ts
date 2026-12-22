@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import type { Row } from './http.ts'
 
-const query = `query($id: ID!, $after: String) {
+export const query = `query($id: ID!, $after: String) {
   node(id: $id) { ... on ProjectV2 {
     id title url public
     field(name: "Status") { ... on ProjectV2SingleSelectField { options { id name } } }
