@@ -43,8 +43,8 @@ jobs:
 * Start with **Run workflow** on a disposable destination. Remove the three
   project inputs if you only need issue sync. No checkout step is required.
 * Use an HTTPS Gitea URL reachable from the runner. Use a dedicated user with
-  issue write access and repository read access. The target of a private
-  source must be private. The Action does not create repositories or change
+  issue write access and repository read access. A private source requires a
+  private destination by default. The Action does not create repositories or change
   pull schedules, Git remotes or mirror credentials.
 * `github-token` defaults to the calling workflow's token. Use `issues: read`
   and `contents: write` for state commits. For stateless sync set
@@ -54,6 +54,15 @@ jobs:
 * Use one writer per destination. Keep the scheduled run even if you add
   issue events. Moving a project card can change a snapshot independently.
   Use trusted workflows and protect the state branch from untrusted writes.
+
+### Intentionally public mirrors
+
+Only if the metadata is meant for publication, set `publish-to` to the
+exact URL formed by the base URL and destination owner/repository. This
+publishes issue text, author names, comments, labels and milestones. A Git
+pull mirror may also publish all branches, including the snapshot history.
+Never enable this for confidential data. Changing the destination invalidates
+the opt-in.
 
 ## Identity and retries
 
@@ -89,7 +98,12 @@ previous snapshots, including issues removed from the project later.
 
 Snapshots require `gh` on PATH and a separate token with read access to
 the project and the calling repository's issues. The project owner defaults
-to the source owner. The Action queries the Status single-select field,
+to the source owner. For private
+user-owned projects, a classic token with only `read:project` may see
+redacted rows. The classic `repo` scope is broad. Use it only if approved
+for the calling repository. The Action aborts on active redacted items
+to avoid replacing a valid snapshot with empty data. It resolves the
+owner via `gh api graphql` and queries the Status single-select field,
 filters out drafts, PRs, archived items and other repositories, and lists
 up to 100 direct blockers per issue from the same repository. Only use
 projects whose title, URL and Status names may be shared with the repository

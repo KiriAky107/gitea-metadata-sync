@@ -8,6 +8,16 @@ permissions:
   issues: read
 jobs:
   smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: docker.gitea.com/gitea:1.27.2@sha256:d20286ca2b2e170fdf628e7231b8a31a3220ade39ff462b55041d43d1fc757dd
+            native: false
+          - image: docker.gitea.com/gitea:28.5.0
+            native: true
+    env:
+      GITEA_IMAGE: ${{ matrix.image }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -38,3 +48,8 @@ jobs:
         env:
           TEST_GITEA_TOKEN: ${{ steps.fixture.outputs.token }}
         run: bun test/live.ts
+      - name: Verify native board reconciliation
+        if: matrix.native
+        env:
+          TEST_GITEA_TOKEN: ${{ steps.fixture.outputs.token }}
+        run: bun test/board-live.ts

@@ -26,6 +26,7 @@ function sameText(a: unknown, b: unknown) {
 }
 
 export async function sync(gh: Api, tea: Api, sourceId: number, comments: boolean) {
+  const issueIds = new Map<number,number>()
   const marker = (kind: string) => `<!-- gms:${sourceId}:${kind}:`
   const [milestones, existing, labels, oldLabels, items, targets] = await Promise.all([
     gh.list('/milestones?state=all'), tea.list('/milestones?state=all'),
@@ -90,6 +91,7 @@ export async function sync(gh: Api, tea: Api, sourceId: number, comments: boolea
     }).sort((a: number,b: number) => a-b)
     let number = old?.number
     if (old) {
+      issueIds.set(i.number, old.id)
       const milestone = giteaMilestoneEdit(old, milestoneIds, i.milestone)
       if (old.title !== title || !sameText(old.body, body) || old.state !== i.state || milestone !== undefined) {
         await tea.write('PATCH', '/issues/' + number,
@@ -101,6 +103,7 @@ export async function sync(gh: Api, tea: Api, sourceId: number, comments: boolea
       }
     } else {
       const created = await tea.write('POST', '/issues', { title, body, closed, labels: ids, milestone: wanted })
+      issueIds.set(i.number, created.id)
       number = created.number
       if (closed && created.state !== 'closed') await tea.write('PATCH', '/issues/' + number, { state: 'closed' })
     }
@@ -117,5 +120,5 @@ export async function sync(gh: Api, tea: Api, sourceId: number, comments: boolea
       else if (!sameText(copy.body, body)) await tea.write('PATCH', '/issues/comments/' + copy.id, { body })
     }
   }
-  return { state, issues, milestones }
+  return { state, issues, milestones, issueIds }
 }
