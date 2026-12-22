@@ -14,7 +14,7 @@ jobs:
         include:
           - image: docker.gitea.com/gitea:1.27.2@sha256:d20286ca2b2e170fdf628e7231b8a31a3220ade39ff462b55041d43d1fc757dd
             native: false
-          - image: docker.gitea.com/gitea:28.5.0
+          - image: docker.gitea.com/gitea:28.5.0@sha256:619803f3608fee9d3689e7747343f09ca341230a0c32122740802609b097fa3d
             native: true
     env:
       GITEA_IMAGE: ${{ matrix.image }}
